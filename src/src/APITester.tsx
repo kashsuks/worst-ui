@@ -1,64 +1,68 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { useRef, type FormEvent } from "react";
+import { useState } from "react";
 
 export function APITester() {
-  const responseInputRef = useRef<HTMLTextAreaElement>(null);
+  const [email, setEmail] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const [status, setStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  const testEndpoint = async (e: FormEvent<HTMLFormElement>) => {
+  const sendEmail = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsSending(true);
+    setStatus(null);
 
     try {
-      const form = e.currentTarget;
-      const formData = new FormData(form);
-      const endpoint = formData.get("endpoint") as string;
-      const url = new URL(endpoint, location.href);
-      const method = formData.get("method") as string;
-      const res = await fetch(url, { method });
+      const res = await fetch("/api/send-email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email }),
+      });
 
       const data = await res.json();
-      responseInputRef.current!.value = JSON.stringify(data, null, 2);
-    } catch (error) {
-      responseInputRef.current!.value = String(error);
+
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to send email");
+      }
+
+      setStatus({ type: "success", message: data.message || "Email sent successfully!" });
+    } catch (error: any) {
+      setStatus({ type: "error", message: error.message || "Failed to send email" });
+    } finally {
+      setIsSending(false);
     }
   };
 
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={testEndpoint} className="flex items-center gap-2">
-        <Label htmlFor="method" className="sr-only">
-          Method
+      <form onSubmit={sendEmail} className="flex flex-col gap-4">
+        <Label htmlFor="email" className="sr-only">
+          Email
         </Label>
-        <Select name="method" defaultValue="GET">
-          <SelectTrigger className="w-[100px]" id="method">
-            <SelectValue placeholder="Method" />
-          </SelectTrigger>
-          <SelectContent align="start">
-            <SelectItem value="GET">GET</SelectItem>
-            <SelectItem value="PUT">PUT</SelectItem>
-          </SelectContent>
-        </Select>
-        <Label htmlFor="endpoint" className="sr-only">
-          Endpoint
-        </Label>
-        <Input id="endpoint" type="text" name="endpoint" defaultValue="/api/hello" placeholder="/api/hello" />
-        <Button type="submit" variant="secondary">
-          Send
+        <Input
+          id="email"
+          type="email"
+          name="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Enter recipient email"
+          required
+          disabled={isSending}
+        />
+        <Button type="submit" variant="secondary" disabled={isSending}>
+          {isSending ? "Sending..." : "Send Email"}
         </Button>
       </form>
-      <Label htmlFor="response" className="sr-only">
-        Response
-      </Label>
-      <Textarea
-        ref={responseInputRef}
-        id="response"
-        readOnly
-        placeholder="Response will appear here..."
-        className="min-h-[140px] font-mono resize-y"
-      />
+      {status && (
+        <div className={`p-4 rounded-lg ${
+          status.type === "success" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
+        }`}>
+          {status.message}
+        </div>
+      )}
     </div>
   );
 }
