@@ -11,6 +11,8 @@ const images = [
   "https://cdn.mos.cms.futurecdn.net/qazMpwquQ7HknAZaRqWFsA-736-80.jpg.webp",
   "https://cdn.mos.cms.futurecdn.net/7gYLYiTYpNX3awGjnwRFie-959-80.png.webp",
   "https://cdn.mos.cms.futurecdn.net/ARbSik3zeHoCaiHC7iM8d5-1000-80.jpg.webp",
+  "https://i.imgflip.com/77da7i.jpg",
+  "https://i.imgur.com/eifC5I6.png",
 ];
 
 function randomBetween(min: number, max: number) {
@@ -34,11 +36,37 @@ type AdPopup = {
 
 export function App() {
   const [ads, setAds] = useState<AdPopup[]>([]);
+  const [noAds, setNoAds] = useState<boolean | null>(null);
+  const [saneMode, setSaneMode] = useState(false);
   const spawnTimerRef = useRef<number | undefined>(undefined);
   const closeTimersRef = useRef<Record<string, number>>({});
   const blockRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    fetch("/api/flags")
+      .then((r) => r.json())
+      .then((data: { noAds: boolean }) => {
+        setNoAds(data.noAds);
+        if (data.noAds) document.body.classList.add("no-ads");
+      })
+      .catch(() => setNoAds(false));
+  }, []);
+
+  const toggleSaneMode = () => {
+    setSaneMode((prev) => {
+      const next = !prev;
+      if (next) {
+        document.body.classList.add("no-ads");
+      } else {
+        if (!noAds) document.body.classList.remove("no-ads");
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (noAds !== false) return;
+
     function spawnAd() {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const newAd: AdPopup = {
@@ -66,7 +94,7 @@ export function App() {
       }
       Object.values(closeTimersRef.current).forEach((timer) => window.clearTimeout(timer));
     };
-  }, []);
+  }, [noAds]);
 
   useEffect(() => {
     if (ads.length > 0) {
@@ -83,6 +111,14 @@ export function App() {
 
   return (
     <div className="relative min-h-screen overflow-hidden">
+      <button
+        type="button"
+        onClick={toggleSaneMode}
+        className="fixed bottom-4 right-4 z-[99999] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 shadow-lg hover:bg-slate-100"
+      >
+        {saneMode ? "Enable Bad UI" : "Disable Bad UI"}
+      </button>
+
       {ads.length > 0 ? (
         <div
           ref={blockRef}
@@ -129,11 +165,7 @@ export function App() {
         </div>
         <Card>
           <CardHeader className="gap-4">
-            <CardTitle className="text-3xl font-bold">Bun + React</CardTitle>
-            <CardDescription>
-              Edit <code className="rounded bg-muted px-[0.3rem] py-[0.2rem] font-mono">src/App.tsx</code> and save to
-              test HMR
-            </CardDescription>
+            <CardTitle className="text-3xl font-bold"></CardTitle>
           </CardHeader>
           <CardContent>
             <APITester />

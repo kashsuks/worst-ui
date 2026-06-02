@@ -62,6 +62,12 @@ function buildIntegralEmail(J: number): string {
 
 const server = serve({
   routes: {
+    "/api/flags": {
+      GET() {
+        return Response.json({ noAds: process.env.NO_ADS === "true" });
+      },
+    },
+
     "/*": index,
 
     "/api/send-email": {
